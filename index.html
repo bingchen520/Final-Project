@@ -1350,11 +1350,14 @@ async function resolveCell(p){
   }else if(t==="event"){
     if(!S.evDeck||!S.evDeck.length){const STD={inventory:"IAS 2",ppe:"IAS 16",provision:"IAS 37",agriculture:"IAS 41",lease:"IFRS 16"}[MAPS[THEME]&&MAPS[THEME].topic],sh=a=>a.sort(()=>Math.random()-.5),all=EVENTS.map((_,i)=>i);
      S.evDeck=[...sh(all.filter(i=>EVENTS[i].s!==STD)),...sh(all.filter(i=>EVENTS[i].s===STD))]} // 抽牌：本地圖準則的事件先抽，抽完再抽其他準則；同一局不重複
-    const ev=EVENTS[S.evDeck.pop()],ord=[0,1,2].sort(()=>Math.random()-.5),ans=ord.indexOf(0);let ch;
+    const ei=S.evDeck.pop(),ev=EVENTS[ei],ord=[0,1,2].sort(()=>Math.random()-.5),ans=ord.indexOf(0);let ch;
     if(p.cpu){ch=Math.random()<(p.skill??LEVELS[S.level].acc)?ans:[0,1,2].filter(i=>i!==ans)[Math.floor(Math.random()*2)];msg(`${p.name} 遇到會計事件：${ev.t}`);await sleep(1100);if(g!==S)return}
     else{modal(`<h3>📰 會計事件：該怎麼入帳？</h3><p>${ev.t}</p>${ord.map((k,i)=>`<button class="opt" data-i="${i}">${"ABC"[i]}. ${ev.o[k]}</button>`).join("")}<div id="fb"></div>`);
      ch=await new Promise(r=>document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>r(+b.dataset.i)));if(g!==S)return}
-    const right=ch===ans;if(right)earn(p,"會計事件獎勵",CFG.eventWin);else spend(p,"會計事件罰款",CFG.eventLose);SND.sfx(right?"good":"bad");render();
+    const right=ch===ans;if(right)earn(p,"會計事件獎勵",CFG.eventWin);else spend(p,"會計事件罰款",CFG.eventLose);
+    {const tp={"IAS 2":"inventory","IAS 16":"ppe","IAS 37":"provision","IAS 41":"agriculture","IFRS 16":"lease"}[ev.s];p.tot++;if(right)p.ok++; // 會計事件也計入答題率與各主題統計（不影響連續答對）
+     if(tp){const st=p.stats[tp]||(p.stats[tp]={ok:0,tot:0});st.tot++;if(right)st.ok++}
+     p.hist.push({id:"EV"+ei,topic:tp,choice:ch,ok:right,round:S.round,question:"【會計事件】"+ev.t,yours:ev.o[ord[ch]],correct:ev.o[0],explanation:ev.w,source:ev.s?ev.s+"（金管會認可正體中文版）":""})}SND.sfx(right?"good":"bad");render();
     log(`${p.name} 的會計事件：${right?`分錄正確 +${CFG.eventWin}`:`分錄錯誤 −${CFG.eventLose}`}。`);
     if(p.cpu){msg(`${p.name}：${right?`分錄正確 +${CFG.eventWin}`:`分錄錯誤 −${CFG.eventLose}`}`);await sleep(1000)}
     else{document.querySelectorAll(".opt").forEach((e,i)=>{e.disabled=true;if(i===ans)e.classList.add("right");else if(i===ch)e.classList.add("wrong")});
