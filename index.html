@@ -220,7 +220,7 @@ const BOARD = ["start","quiz","quiz","event","quiz","bonus","rest","quiz","event
                "chance","quiz","event","quiz","quiz","bonus","quiz","event","quiz","chance","quiz","event"];
 const LANDS=BOARD.map((t,i)=>t==="quiz"?i:-1).filter(i=>i>=0),GROUP=Array(24).fill(-1);LANDS.forEach((c,k)=>GROUP[c]=Math.floor(k/3)); // 每 3 塊相鄰土地為一組
 const GCOL=["#f08c00","#0ca678","#d6336c","#1c7ed6"],GNAME=["橘","綠","粉","藍"];
-const groupFull=(o,i)=>GROUP[i]>=0&&LANDS.filter(c=>GROUP[c]===GROUP[i]).every(c=>S.owner[c]===o);
+const groupFull=(o,i)=>{const k=LANDS.indexOf(i),n=LANDS.length;if(k<0)return false;for(let s=-2;s<=0;s++)if([0,1,2].every(d=>S.owner[LANDS[(k+s+d+n)%n]]===o))return true;return false}; // 連續佔領：任意相連的 3 塊土地（跳過非土地格，繞過起點也算）都由同一人擁有
 const COLORS = ["#e11d48","#2563eb","#16a34a","#9333ea"];
 const ICON = {start:"🏁",quiz:"📘",event:"📰",bonus:"🪙",rest:"☕",chance:"🃏"};
 const NAME = {start:"起點",quiz:"會計問答",event:"會計事件",bonus:"獎勵",rest:"休息",chance:"機會"};
@@ -350,7 +350,7 @@ async function lottoDraw(){const g=S,L=S.lotto,win=1+Math.floor(Math.random()*CF
 /* ========== 規則說明（獨立視窗，不會蓋掉正在作答的題目） ========== */
 const HELP=[["🎲 基本玩法",()=>`<p>你和 3 位電腦輪流擲骰前進，共 ${CFG.maxRounds} 回合。開局現金 ${CFG.startCoins}，沒有負債。</p><ul>
  <li>📘 <b>會計問答</b>：答對就佔領這塊土地並蓋好別墅；別人的土地則要付過路費（答對可減半）。</li>
- <li>🎨 <b>土地組合</b>：同色 3 塊（橘、綠、粉、藍）為一組，集滿一組，過路費加倍。</li>
+ <li>🎨 <b>連續佔領</b>：同一個人佔領任意連著的 3 塊土地（中間隔著事件、獎勵等非土地格也算連著），這幾塊土地的過路費都加倍。</li>
  <li>🏠 回到自己的土地可花 ${CFG.houseCost} 加蓋，最高 ${CFG.maxHouse} 級，過路費更高。</li>
  <li>📰 <b>會計事件</b>：選出正確分錄，答對 +${CFG.eventWin}，答錯 −${CFG.eventLose}。</li>
  <li>🪙 <b>獎勵格</b>：+${CFG.bonusCell}，並從 3 張道具卡中選 1 張。🃏 <b>機會格</b>：翻一張機會卡，可能有收入、費用或道具卡（不用作答）。☕ 休息格：下回合休息。🏁 經過起點：+${CFG.lapBonus}。</li></ul>`],
@@ -1072,7 +1072,7 @@ const T3={rider:-1,sig:[],pw:[],tiles:[],th:0,el:.82,zoom:1,moved:false,drag:fal
    if(K==="city"){x.fillStyle="rgba(60,120,60,.25)";for(let k=0;k<8;k++)x.fillRect(0,128+k*16,128,8);x.fillStyle="#fff";for(let k=0;k<10;k++){x.beginPath();x.arc(R(k+30)*118+5,R(k+40)*118+133,2.5,0,7);x.fill()}x.strokeStyle="#e9e4d8";x.lineWidth=6;x.strokeRect(3,131,122,122)}
   }
   return new THREE.CanvasTexture(c)},
- badge(t,i){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),RC=t==="quiz"&&GROUP[i]>=0?GCOL[GROUP[i]]:{start:"#2f9e44",quiz:"#1c7ed6",event:"#9c36b5",bonus:"#e8a400",rest:"#868e96",chance:"#d6336c"}[t]||"#d4a017";
+ badge(t,i){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),RC={start:"#2f9e44",quiz:"#1c7ed6",event:"#9c36b5",bonus:"#e8a400",rest:"#868e96",chance:"#d6336c"}[t]||"#d4a017";
   x.fillStyle="rgba(255,255,255,.96)";x.beginPath();x.arc(128,128,120,0,7);x.fill();x.strokeStyle=RC;x.lineWidth=16;x.stroke();
   x.fillStyle="#1e3a5f";x.textAlign="center";x.textBaseline="middle";x.font="104px sans-serif";x.fillText(ICON[t],128,98);
   x.fillStyle=RC;x.beginPath();x.roundRect?x.roundRect(28,160,200,58,29):x.rect(28,160,200,58);x.fill();x.fillStyle="#fff";x.font="bold 38px sans-serif";x.fillText(NAME[t],128,190);
@@ -1431,10 +1431,10 @@ async function note(p,t){log(t);if(p.cpu){msg(t);await sleep(1100)}else{modal(`<
 function askBuild(p){const i=p.pos;modal(`<h3>🏠 要升級別墅嗎？</h3><p>在自己的 ${i} 號土地加蓋升級需 ${CFG.houseCost} 金幣（目前 Lv.${S.house[i]}）。房屋是資產，也會讓過路費增加 ${CFG.tollHouse}。</p><div class="row"><button id="yes">升級</button><button class="ghost" id="no">不用了</button></div>`);return new Promise(r=>{$("yes").onclick=()=>{closeModal();r(true)};$("no").onclick=()=>{closeModal();r(false)}})}
 async function landRules(p,ok){
   const i=p.pos,o=S.owner[i];
-  if(o<0){if(ok){S.owner[i]=p.id;S.house[i]=1;earn(p,"答題取得土地與房屋（非現金）",CFG.landV+CFG.houseV,true);render();await note(p,`🚩 ${p.name} 佔領了 ${i} 號土地，並直接蓋好${TH().home}！${groupFull(p.id,i)?`<br>🎨 集滿${GNAME[GROUP[i]]}色組 3 塊土地，這組的過路費加倍！`:""}`)}}
+  if(o<0){if(ok){S.owner[i]=p.id;S.house[i]=1;earn(p,"答題取得土地與房屋（非現金）",CFG.landV+CFG.houseV,true);render();await note(p,`🚩 ${p.name} 佔領了 ${i} 號土地，並直接蓋好${TH().home}！${groupFull(p.id,i)?`<br>🎨 連續佔領 3 塊土地，這幾塊的過路費加倍！`:""}`)}}
   else if(o!==p.id&&p.items.includes("shield")){useCard(p,"shield");render();await note(p,`🛡️ ${p.name} 使用免過路費卡，經過 ${S.players[o].name} 的土地不用付過路費！`)}
   else if(o!==p.id){const ow=S.players[o],full=groupFull(o,i);let fee=CFG.toll+S.house[i]*CFG.tollHouse;if(full)fee*=2;if(ok)fee=Math.ceil(fee/2);fee*=finalX();spend(p,"過路費支出",fee);earn(ow,"過路費收入",fee);render();
-    await note(p,`💸 ${p.name} 經過 ${ow.name} 的土地，付過路費 ${fee}${full?`（${GNAME[GROUP[i]]}色組集滿 ×2）`:""}${ok?"（答對減半）":""}${finalX()>1?"（最終回合 ×2）":""}。地主記收入、付款者記費用。`)}
+    await note(p,`💸 ${p.name} 經過 ${ow.name} 的土地，付過路費 ${fee}${full?`（地主連續佔領 3 塊 ×2）`:""}${ok?"（答對減半）":""}${finalX()>1?"（最終回合 ×2）":""}。地主記收入、付款者記費用。`)}
   else if(S.house[i]<CFG.maxHouse&&p.coins>=CFG.houseCost){
     const yes=p.cpu?Math.random()<.6:await askBuild(p);
     if(yes){p.coins-=CFG.houseCost;S.house[i]++; // 現金換房屋：資產內部轉換，不是費用
